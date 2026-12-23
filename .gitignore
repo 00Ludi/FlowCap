@@ -1,0 +1,26 @@
+# Python bytecode & test caches
+__pycache__/
+*.py[cod]
+*.pyo
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Virtual environments
+venv/
+.venv/
+env/
+
+# Local user config, logs, and machine-specific shortcuts
+config.json
+config.*.bak
+*.bak
+logs/
+*.log
+*.lnk
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

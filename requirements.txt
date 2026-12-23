@@ -1,0 +1,9 @@
+# FlowCap bağımlılıkları
+# Kurulum (proje kökünde, venv aktifken):  pip install -r FlowCap\requirements.txt
+
+psutil>=7.0        # Süreç, port (net_connections), Disk I/O ve ağ adaptörü izleme
+pydivert>=4.0      # WinDivert (Microsoft imzalı sürücü) üzerinden User Mode paket yakalama/müdahale
+pystray>=0.19      # Sistem tepsisi (system tray) ikonu ve menüsü
+Pillow>=10.0       # Tepsi ikonunu çalışma anında çizmek için (pystray gereksinimi)
+sv-ttk>=2.6        # Opsiyonel: Tkinter için hafif Windows 11 teması (yoksa standart ttk kullanılır)
+pytest>=8.0        # Admin gerektirmeyen birim testleri (tests/ klasörü)
