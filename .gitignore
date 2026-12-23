@@ -19,6 +19,11 @@ logs/
 *.log
 *.lnk
 
+# Build outputs (PyInstaller releases)
+build/
+dist/
+*.spec
+
 # OS & editor files
 .DS_Store
 Thumbs.db

@@ -160,15 +160,21 @@ def show_message_box(title: str, text: str, flags: int = MB_OK | MB_ICONINFORMAT
         return 0
 
 
+def _is_frozen_exe() -> bool:
+    return bool(getattr(sys, "frozen", False))
+
+
 def relaunch_as_admin(script_path: Path | str, extra_args: list[str] | None = None) -> bool:
     """
-    Mevcut Python yorumlayıcısı ile betiği Windows UAC ("runas") üzerinden
-    yönetici yetkisiyle yeniden başlatır.
+    Mevcut Python yorumlayıcısı veya derlenmiş FlowCap.exe ile Windows UAC
+    ("runas") üzerinden yönetici yetkisiyle yeniden başlatır.
 
     Başlatma isteği Windows tarafından kabul edilirse True (dönüş değeri > 32),
     kullanıcı UAC penceresini reddederse veya hata olursa False döner.
     """
-    args = [f'"{Path(script_path).resolve()}"']
+    frozen = _is_frozen_exe()
+    exe_path = Path(sys.executable).resolve()
+    args: list[str] = [] if frozen else [f'"{Path(script_path).resolve()}"']
     if extra_args:
         for arg in extra_args:
             # Boşluk içeren argümanları güvenli şekilde tırnakla
@@ -177,6 +183,7 @@ def relaunch_as_admin(script_path: Path | str, extra_args: list[str] | None = No
             else:
                 args.append(arg)
     params = " ".join(args)
+    workdir = str(exe_path.parent if frozen else Path(script_path).resolve().parent)
 
     try:
         shell32 = ctypes.windll.shell32
@@ -193,9 +200,9 @@ def relaunch_as_admin(script_path: Path | str, extra_args: list[str] | None = No
         ret = shell32.ShellExecuteW(
             None,
             "runas",
-            sys.executable,
+            str(exe_path),
             params,
-            str(Path(script_path).resolve().parent),
+            workdir,
             1,  # SW_SHOWNORMAL
         )
         return int(ret or 0) > 32
@@ -276,11 +283,13 @@ class SingleInstanceMutex:
 def _resolve_pythonw_path(pythonw_path: Path | str | None = None) -> Path:
     """
     Mevcut Python yorumlayıcısının yanındaki konsolsuz `pythonw.exe` yolunu
-    bulur; bulunamazsa `sys.executable` ile devam eder.
+    bulur; derlenmiş FlowCap.exe modunda doğrudan `sys.executable` döndürür.
     """
     if pythonw_path is not None:
         return Path(pythonw_path).resolve()
     exe = Path(sys.executable).resolve()
+    if _is_frozen_exe():
+        return exe
     candidate = exe.with_name("pythonw.exe")
     return candidate if candidate.exists() else exe
 
@@ -298,9 +307,10 @@ def _build_task_xml(pythonw: Path, script_path: Path) -> str:
     user = os.environ.get("USERNAME", "")
     user_id = f"{domain}\\{user}" if domain and user else user
 
+    frozen_direct = _is_frozen_exe() and pythonw.resolve() == Path(sys.executable).resolve()
     cmd = xml_escape(str(pythonw))
-    args = xml_escape(f'"{script_path.resolve()}" --autostart')
-    workdir = xml_escape(str(script_path.resolve().parent))
+    args = xml_escape("--autostart" if frozen_direct else f'"{script_path.resolve()}" --autostart')
+    workdir = xml_escape(str(pythonw.parent if frozen_direct else script_path.resolve().parent))
     user_xml = f"<UserId>{xml_escape(user_id)}</UserId>" if user_id else ""
 
     return f"""<?xml version="1.0" encoding="UTF-16"?>
@@ -453,9 +463,13 @@ def reconcile_autostart(enabled: bool, script_path: Path | str) -> None:
     installed = bool(status["installed"])
     if enabled:
         xml_txt = str(status["xml"])
-        expected_script = xml_escape(str(Path(script_path).resolve()))
         expected_python = xml_escape(str(_resolve_pythonw_path()))
-        if (not installed) or (expected_script not in xml_txt) or (expected_python not in xml_txt):
+        if _is_frozen_exe():
+            needs_update = (not installed) or (expected_python not in xml_txt)
+        else:
+            expected_script = xml_escape(str(Path(script_path).resolve()))
+            needs_update = (not installed) or (expected_script not in xml_txt) or (expected_python not in xml_txt)
+        if needs_update:
             install_autostart(script_path)
     else:
         if installed:
@@ -774,6 +788,7 @@ def create_windows_shortcut(
     lnk = Path(shortcut_path).resolve()
     script = Path(script_path).resolve()
     pythonw = _resolve_pythonw_path(pythonw_path)
+    frozen_direct = _is_frozen_exe() and pythonw_path is None
     ico = Path(icon_path).resolve() if icon_path else None
 
     try:
@@ -782,13 +797,15 @@ def create_windows_shortcut(
             "$ws = New-Object -ComObject WScript.Shell",
             f"$sc = $ws.CreateShortcut({_ps_single_quote(str(lnk))})",
             f"$sc.TargetPath = {_ps_single_quote(str(pythonw))}",
-            f"$sc.Arguments = {_ps_single_quote(f'\"{script}\"')}",
-            f"$sc.WorkingDirectory = {_ps_single_quote(str(script.parent))}",
+            f"$sc.Arguments = {_ps_single_quote('' if frozen_direct else f'\"{script}\"')}",
+            f"$sc.WorkingDirectory = {_ps_single_quote(str(pythonw.parent if frozen_direct else script.parent))}",
             "$sc.Description = 'FlowCap — Autonomous Network Guard'",
             "$sc.WindowStyle = 1",
         ]
         if ico is not None and ico.exists():
             ps_lines.append(f"$sc.IconLocation = {_ps_single_quote(f'{ico},0')}")
+        elif frozen_direct:
+            ps_lines.append(f"$sc.IconLocation = {_ps_single_quote(f'{pythonw},0')}")
         ps_lines.append("$sc.Save()")
 
         proc = subprocess.run(
@@ -830,9 +847,10 @@ def install_launch_shortcuts(
         return False, [], "Supported on Windows only."
 
     script = Path(script_path).resolve()
+    proj_dir = Path(sys.executable).resolve().parent if _is_frozen_exe() else script.parent
     targets: list[Path] = []
     if include_project_dir:
-        targets.append(script.parent / "FlowCap.lnk")
+        targets.append(proj_dir / "FlowCap.lnk")
     if include_desktop:
         desktop = Path(os.environ.get("USERPROFILE", str(Path.home()))) / "Desktop"
         if desktop.exists():

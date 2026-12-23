@@ -10,13 +10,15 @@ FlowCap is a lightweight Windows desktop and system-tray utility that stops buff
 - **Live Event Log & Process Attribution:** Separates shared `svchost.exe` Windows services, tracks background disk write spikes, and records every Ping Shield brake, upload cap, and domain block in a live 3-tab Event Log.
 - **Sleep Mode & Auto-Wake:** Closes WinDivert completely for zero capture overhead when paused, with optional automatic wake when selected applications launch or a mobile hotspot connects.
 
-## Requirements
+## Download (Windows 64-bit — No Python Required)
+
+Download the latest standalone **`FlowCap.exe`** from the [Releases](https://github.com/00Ludi/FlowCap/releases) page and double-click to run (Administrator UAC approval is required for the bundled Microsoft-signed WinDivert driver). Settings and logs are saved cleanly in `%LOCALAPPDATA%\FlowCap`.
+
+## Running From Source
 
 - Windows 10 / 11 (64-bit)
 - Python 3.11+
 - Administrator privileges (required by the Microsoft-signed WinDivert driver bundled with `pydivert`)
-
-## Quick Start
 
 ```powershell
 # 1. Create and activate a virtual environment

@@ -33,6 +33,39 @@ _APP_DIR = Path(__file__).resolve().parent
 if str(_APP_DIR) not in sys.path:
     sys.path.insert(0, str(_APP_DIR))
 
+
+def _stage_frozen_windivert() -> None:
+    """
+    PyInstaller --onefile modunda `WinDivert64.dll` ve `WinDivert64.sys`
+    dosyalarını geçici `_MEI` dizini yerine kalıcı `%LOCALAPPDATA%\\FlowCap\\driver`
+    klasörüne kopyalayıp `pydivert.windivert_dll.DLL_PATH` adresini oraya yönlendirir.
+    Böylece Windows çekirdek sürücüsü kapanışta kilit hatası veya yeniden açılışta
+    eksik dosya hatası vermez.
+    """
+    if not getattr(sys, "frozen", False):
+        return
+    try:
+        import shutil
+        from pydivert import windivert_dll
+        from config import BASE_DIR
+
+        src_dir = Path(windivert_dll.DLL_PATH).resolve().parent
+        dst_dir = BASE_DIR / "driver"
+        dst_dir.mkdir(parents=True, exist_ok=True)
+        for fname in ("WinDivert64.dll", "WinDivert64.sys"):
+            src = src_dir / fname
+            dst = dst_dir / fname
+            if src.exists() and ((not dst.exists()) or dst.stat().st_size != src.stat().st_size):
+                shutil.copy2(src, dst)
+        staged_dll = dst_dir / "WinDivert64.dll"
+        if staged_dll.exists():
+            windivert_dll.DLL_PATH = str(staged_dll)
+    except Exception:
+        pass
+
+
+_stage_frozen_windivert()
+
 from config import (  # noqa: E402
     ALLOWED_RATES_KBPS,
     ConfigStore,

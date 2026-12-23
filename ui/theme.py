@@ -965,9 +965,15 @@ def build_flowcap_icon_image(
 def ensure_flowcap_ico(ico_path: Path | None = None, *, force: bool = False) -> Path | None:
     """
     Windows pencere başlığı, görev çubuğu ve Masaüstü/Başlat Menüsü kısayolları
-    için çoklu çözünürlüklü (`16..256 px`) `FlowCap/assets/flowcap.ico` üretir.
+    için çoklu çözünürlüklü (`16..256 px`) `assets/flowcap.ico` üretir.
     """
-    target = ico_path or (Path(__file__).resolve().parent.parent / "assets" / "flowcap.ico")
+    if ico_path is not None:
+        target = ico_path
+    elif getattr(sys, "frozen", False):
+        from config import BASE_DIR
+        target = BASE_DIR / "assets" / "flowcap.ico"
+    else:
+        target = Path(__file__).resolve().parent.parent / "assets" / "flowcap.ico"
     try:
         if (not force) and target.exists() and target.stat().st_size > 1024:
             return target

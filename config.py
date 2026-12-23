@@ -30,6 +30,7 @@ import logging
 import math
 import os
 import shutil
+import sys
 import threading
 import time
 from pathlib import Path
@@ -39,9 +40,18 @@ from urllib.parse import urlsplit
 logger = logging.getLogger("flowcap.config")
 
 # ---------------------------------------------------------------------------
-# Proje Dizinleri (çalışma dizininden bağımsız, config.py konumuna göre)
+# Proje Dizinleri (kaynak kodda FlowCap/, frozen .exe'de %LOCALAPPDATA%\FlowCap)
 # ---------------------------------------------------------------------------
-BASE_DIR: Path = Path(__file__).resolve().parent
+def _resolve_base_dir() -> Path:
+    if getattr(sys, "frozen", False):
+        local_app = os.environ.get("LOCALAPPDATA")
+        if local_app:
+            return Path(local_app) / "FlowCap"
+        return Path(sys.executable).resolve().parent
+    return Path(__file__).resolve().parent
+
+
+BASE_DIR: Path = _resolve_base_dir()
 DEFAULT_CONFIG_PATH: Path = BASE_DIR / "config.json"
 LOGS_DIR: Path = BASE_DIR / "logs"
 DEFAULT_LOG_PATH: Path = LOGS_DIR / "flowcap.log"
